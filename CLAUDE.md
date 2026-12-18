@@ -25,7 +25,7 @@ npm run typecheck
 npm test                                              # node:test, runs the .ts files directly
 node --test src/main/brain/voice-session.test.ts      # one file
 node --test --test-name-pattern "barge-in" "src/**/*.test.ts"
-node scripts/smoke.ts ["a line" ...]                  # brain end-to-end against the real LLM and audio server, no mic
+node scripts/smoke.ts ["a line" ...]                  # brain end-to-end against the real LLM and audio server, no mic (YouTube only prints the video it would play)
 JOURNAL_DIR=/tmp/j node scripts/smoke.ts --checkin "a line" ...   # the same, as a check-in; writes a journal entry
 npm run spotify:login   # connect a Spotify account (also happens on first use of a Spotify tool)
 npm run audio        # the audio server alone (first run: venv + ~340 MB of model files)
@@ -124,7 +124,10 @@ Things that are deliberate and easy to break:
   directly, not in an iframe of ours, so the request can carry a `Referer` — YouTube requires
   one from embedded players and a desktop app sends none (without it, and for an unknown or
   non-embeddable video, the page shows an error and the video element never gets data, which is
-  how `play()` detects failure and the tool moves to the next result).
+  how `play()` detects failure and the tool moves to the next result). With `YOUTUBE_CHANNEL`
+  set, `youtube_play` gains a `my_channel` flag: the channel's uploads playlist is listed (1
+  quota unit, a search costs 100) and the title is matched locally by its words (`pickVideo`).
+  An API key reads public data only; private playlists or subscriptions would need OAuth.
 - **Two session modes** (`SessionMode` in `shared/protocol.ts`), each with its own hotkey. The
   mode travels main → renderer with the toggle and back with `startSession`, because both halves
   differ: in `checkin` the brain uses `brain/checkin.ts`'s prompt, an opening line (the
@@ -177,6 +180,7 @@ Defaults are in `src/main/config.ts`; a `.env` in the project root overrides the
 | `TTS_VOICE` / `STT_LANGUAGE` | `af_heart` / `en` | voices: `GET :8880/v1/audio/voices` |
 | `MAX_REPLY_TOKENS` | `300` | per LLM round |
 | `YOUTUBE_API_KEY` | — | YouTube Data API v3 key, for search; unset turns the YouTube tools off |
+| `YOUTUBE_CHANNEL` | — | the user's own channel, `@handle` or `UC…`; enables "play my latest video" |
 | `SPOTIFY_CLIENT_ID` | — | unset turns the Spotify tools off; redirect URI `http://127.0.0.1:8888/callback` (`SPOTIFY_REDIRECT_URI`) must match the dashboard |
 
 ## Audio server (`services/audio`)

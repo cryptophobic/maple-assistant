@@ -1,7 +1,7 @@
 import { appTools } from '../tools/apps.ts';
 import { ideTools } from '../tools/ide.ts';
 import { windowTools } from '../tools/windows.ts';
-import { youtubeTools, type YoutubePlayer } from '../tools/youtube.ts';
+import { youtubeTools, type YoutubeOptions } from '../tools/youtube.ts';
 import { defineTool, type Tool } from './ports.ts';
 
 /**
@@ -14,7 +14,7 @@ export function buildTools(
   /** From createSpotify(). Absent when no Spotify client ID is configured: the model is then not offered Spotify at all. */
   spotify?: Tool[],
   /** Absent without an API key (search needs one) or outside Electron (there is no window to play in). */
-  youtube?: { apiKey: string; player: YoutubePlayer },
+  youtube?: YoutubeOptions,
 ): Tool[] {
   return [
     ...appTools(),

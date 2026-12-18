@@ -40,6 +40,18 @@ await acks.prepare();
 
 const spotify = config.spotify ? createSpotify(config.spotify, { musicStarted: () => session.endAfterReply() }) : null;
 
+// There is no window here, so the YouTube player only reports what it was asked to show.
+const youtube = config.youtubeApiKey
+  ? {
+      apiKey: config.youtubeApiKey,
+      channel: config.youtubeChannel,
+      player: {
+        play: async (id: string) => (console.log(`  (video ${id} would play)`), true),
+        control: async (action: string) => (console.log(`  (video: ${action})`), true),
+      },
+    }
+  : undefined;
+
 let sentAt = 0;
 let firstAudioAt = 0;
 let done: () => void = () => undefined;
@@ -62,7 +74,7 @@ const session: VoiceSession = new VoiceSession(
     systemPrompt: checkin ? checkinPrompt(new Date(), await journal.latest(), (await journal.followUps()).filter((f) => !f.done)) : systemPrompt(new Date()),
     openingLine: checkin ? CHECKIN_OPENING : '',
     turnNote: checkin ? checkinNote : undefined,
-    tools: buildTools({ endConversation: () => session.endAfterTurn() }, checkin ? undefined : spotify?.tools).filter(
+    tools: buildTools({ endConversation: () => session.endAfterTurn() }, checkin ? undefined : spotify?.tools, youtube).filter(
       (t) => !checkin || t.schema.function.name === 'end_conversation',
     ),
     maxReplyTokens: config.maxReplyTokens,

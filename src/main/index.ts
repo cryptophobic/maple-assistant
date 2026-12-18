@@ -55,7 +55,7 @@ const spotify = config.spotify ? createSpotify(config.spotify, { musicStarted: (
 const tools = buildTools(
   { endConversation: () => voice?.endAfterTurn() },
   spotify?.tools,
-  config.youtubeApiKey ? { apiKey: config.youtubeApiKey, player: youtube } : undefined,
+  config.youtubeApiKey ? { apiKey: config.youtubeApiKey, player: youtube, channel: config.youtubeChannel } : undefined,
 );
 
 // The built renderer is served from app://renderer/ rather than file://: the VAD

@@ -40,6 +40,8 @@ export function loadConfig(root: string) {
       : undefined,
     /** YouTube Data API key, for search. Undefined turns the YouTube tools off. */
     youtubeApiKey: env.YOUTUBE_API_KEY,
+    /** The user's own channel, "@handle" or "UC…" — makes "play my latest video" work. */
+    youtubeChannel: env.YOUTUBE_CHANNEL,
     /** ~4 chars/token in English: a spoken reply should rarely get near this. */
     maxReplyTokens: Number(env.MAX_REPLY_TOKENS ?? 300),
   };

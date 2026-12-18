@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
-import { youtubeTools, type YoutubeAction } from './youtube.ts';
+import { pickVideo, youtubeTools, type YoutubeAction } from './youtube.ts';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -57,4 +57,39 @@ test('control reports when there is no video', async () => {
   assert.equal(await t.control.run({ action: 'pause' }), 'ERROR: no YouTube video is open.');
   assert.match(await t.control.run({ action: 'rewind' }), /^ERROR: action must be one of/);
   assert.deepEqual(t.controls, ['pause']);
+});
+
+test('a video of the user\'s channel is found by words from its title; no words means the latest', async () => {
+  const asked: string[] = [];
+  globalThis.fetch = (async (input: URL) => {
+    asked.push(`${input.pathname.split('/').at(-1)}?${input.searchParams.get('forHandle') ?? input.searchParams.get('playlistId')}`);
+    if (input.pathname.endsWith('/channels')) {
+      return Response.json({ items: [{ contentDetails: { relatedPlaylists: { uploads: 'UUabc' } } }] });
+    }
+    const item = (videoId: string, title: string) => ({ snippet: { title, resourceId: { videoId } } });
+    return Response.json({ items: [item('new', 'Devlog 3: the combat system'), item('old', 'Devlog 1: world map')] });
+  }) as typeof fetch;
+  const played: string[] = [];
+  const [play] = youtubeTools({
+    apiKey: 'KEY',
+    channel: 'me',
+    player: { play: async (id) => (played.push(id), true), control: async () => true },
+  });
+
+  assert.equal(await play!.run({ my_channel: true }), 'Playing "Devlog 3: the combat system" from the user\'s own channel.');
+  assert.match(await play!.run({ my_channel: true, query: 'the video about the world map' }), /Devlog 1: world map/);
+  assert.match(await play!.run({ my_channel: true, query: 'cooking pasta' }), /^ERROR: no video .* The most recent ones: "Devlog 3/);
+  assert.deepEqual(played, ['new', 'old']);
+  // The handle is resolved once; each listing is the cheap playlist call, never a search.
+  assert.deepEqual(asked, ['channels?@me', 'playlistItems?UUabc', 'playlistItems?UUabc', 'playlistItems?UUabc']);
+});
+
+test('title words survive speech recognition, and a tie goes to the newer video', () => {
+  const videos = [
+    { id: '3', title: 'Wayfarer devlog 3 — combat' },
+    { id: '2', title: 'Wayfarer devlog 2 — inventory' },
+  ];
+  assert.equal(pickVideo('wayfair inventory', videos)?.id, '2');
+  assert.equal(pickVideo('wayfarer devlog', videos)?.id, '3');
+  assert.equal(pickVideo('the video', videos), undefined);
 });
