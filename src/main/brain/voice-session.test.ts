@@ -2,12 +2,17 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { SessionEvent } from '../../shared/protocol.ts';
 import { defineTool, type Llm, type LlmMessage, type LlmReply, type Tool } from './ports.ts';
-import { VoiceSession } from './voice-session.ts';
+import { VoiceSession, type VoiceSessionConfig } from './voice-session.ts';
 
 /** One scripted LLM round: text to stream, then optional tool calls. */
 type Round = { text?: string; tools?: string[]; hang?: boolean };
 
-function harness(rounds: Round[], tools: Tool[] = [], transcripts: string[] = ['hello there']) {
+function harness(
+  rounds: Round[],
+  tools: Tool[] = [],
+  transcripts: string[] = ['hello there'],
+  extra: Partial<VoiceSessionConfig> = {},
+) {
   const events: SessionEvent[] = [];
   const spoken: string[] = [];
   const requests: LlmMessage[][] = [];
@@ -36,7 +41,7 @@ function harness(rounds: Round[], tools: Tool[] = [], transcripts: string[] = ['
   };
   const session = new VoiceSession(
     { event: (e) => events.push(e), audio: (pcm) => spoken.push(pcm.toString()) },
-    { systemPrompt: 'SYSTEM', openingLine: '', tools, maxReplyTokens: 100, ack: () => Buffer.from('<ack>') },
+    { systemPrompt: 'SYSTEM', openingLine: '', tools, maxReplyTokens: 100, ack: () => Buffer.from('<ack>'), ...extra },
     {
       llm,
       stt: { transcribe: async () => transcripts.shift() ?? '' },
@@ -169,6 +174,17 @@ test('a tool that starts music mutes the mic at once, lets the reply through, th
   const order = types(h.events);
   assert.ok(order.indexOf('mute') < order.lastIndexOf('transcript'), 'muted before the reply');
   assert.deepEqual(order.slice(-2), ['agent_end', 'end']);
+});
+
+test('a turn note reaches the model after the user\'s words, and can end the conversation', async () => {
+  const h = harness([{ text: 'All noted.' }], [], undefined, { turnNote: () => ({ note: 'End now.', end: true }) });
+  h.session.handleUtterance(Buffer.from('wav'));
+  await h.settled();
+
+  assert.match(String(h.requests[0]!.at(-1)!.content), /\n\n\[End now\.\]$/);
+  // The transcript is what was said, without the note.
+  assert.ok(h.session.transcript().every((l) => !l.text.includes('End now')));
+  assert.equal(types(h.events).at(-1), 'end');
 });
 
 test('barge-in aborts the turn, and the next turn remembers only what was heard', async () => {

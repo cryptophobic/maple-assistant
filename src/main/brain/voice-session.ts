@@ -8,6 +8,12 @@ const MAX_TOOL_ROUNDS = 3;
 // read out as words, so a sentence containing it is dropped.
 const RAW_TOOL_CALL = /<\|[a-z_]+>|tool_call/;
 
+export interface TurnNote {
+  note: string;
+  /** The conversation ends after this turn whether or not the model calls end_conversation. */
+  end?: boolean;
+}
+
 export interface VoiceSessionConfig {
   systemPrompt: string;
   /** Spoken verbatim when the session starts; empty means the user speaks first. */
@@ -21,6 +27,14 @@ export interface VoiceSessionConfig {
    * second LLM round would otherwise be several seconds of silence.
    */
   ack?: () => Buffer | null;
+  /**
+   * A note for the model about the turn that is starting, given what the user
+   * just said and the transcript so far (their line included). It is appended
+   * to the user's message — the tail, so the cached prefix holds — and stays
+   * in the history. For steps a small model will not reliably take from the
+   * system prompt alone.
+   */
+  turnNote?: (userText: string, transcript: TranscriptLine[]) => TurnNote | undefined;
 }
 
 export interface VoiceSessionDeps {
@@ -281,7 +295,9 @@ export class VoiceSession {
 
   private async agentTurn(userText: string): Promise<void> {
     const turn = this.beginTurn();
-    this.history.push({ role: 'user', content: userText });
+    const hint = this.config.turnNote?.(userText, this.transcript());
+    if (hint?.end) this.endRequested = true;
+    this.history.push({ role: 'user', content: hint ? `${userText}\n\n[${hint.note}]` : userText });
     const messages: LlmMessage[] = [{ role: 'system', content: this.config.systemPrompt }, ...this.history];
     const tools = this.config.tools.map((t) => t.schema);
     let acked = false;

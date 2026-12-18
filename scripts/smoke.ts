@@ -8,7 +8,7 @@
 import { OpenAiAudio } from '../src/main/adapters/openai-audio.ts';
 import { OpenAiLlm } from '../src/main/adapters/openai-llm.ts';
 import { Acks } from '../src/main/brain/acks.ts';
-import { CHECKIN_OPENING, checkinPrompt, saveCheckin } from '../src/main/brain/checkin.ts';
+import { CHECKIN_OPENING, checkinNote, checkinPrompt, saveCheckin } from '../src/main/brain/checkin.ts';
 import { Journal } from '../src/main/brain/journal.ts';
 import { systemPrompt } from '../src/main/brain/prompt.ts';
 import { buildTools } from '../src/main/brain/tools.ts';
@@ -59,8 +59,9 @@ const session: VoiceSession = new VoiceSession(
     },
   },
   {
-    systemPrompt: checkin ? checkinPrompt(new Date(), await journal.latest()) : systemPrompt(new Date()),
+    systemPrompt: checkin ? checkinPrompt(new Date(), await journal.latest(), (await journal.followUps()).filter((f) => !f.done)) : systemPrompt(new Date()),
     openingLine: checkin ? CHECKIN_OPENING : '',
+    turnNote: checkin ? checkinNote : undefined,
     tools: buildTools({ endConversation: () => session.endAfterTurn() }, checkin ? undefined : spotify?.tools).filter(
       (t) => !checkin || t.schema.function.name === 'end_conversation',
     ),

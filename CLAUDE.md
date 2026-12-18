@@ -131,13 +131,24 @@ Things that are deliberate and easy to break:
   assistant speaks first) and only `end_conversation` — with workspace tools on offer, "I spent
   the day in PyCharm" would open PyCharm — and the renderer's VAD waits 1.6 s of silence instead
   of 0.6 s, since someone thinking aloud must not be answered at every breath.
-- **The journal** (`brain/journal.ts`) is plain Markdown, one file per day in `JOURNAL_DIR`
-  (outside the repo — it is personal), one `## Check-in — HH:MM` section per check-in: notes
-  written by the LLM after the conversation ends, then the full transcript in a `<details>`
-  block. The transcript is saved even when the notes fail, and the previous entry's notes are put
-  into the next check-in's prompt so the assistant can ask how things went. Saving runs after the
-  session is closed; quitting waits for it. Anything that analyses the journal later should parse
-  these files, so keep the section format stable.
+- **The journal** (`brain/journal.ts`) is plain Markdown in `JOURNAL_DIR` (outside the repo — it
+  is personal): one file per day, one `## Check-in — HH:MM` section per check-in. A section is
+  `**Rating:** n/5`, `**Mood:**`, `**Tags:**`, then `### Summary`, `### Highlights`,
+  `### Follow-ups` (new ones only) and `### Closed`, then the full transcript in a `<details>`
+  block. Anything that analyses the journal later parses these files, so keep the format stable.
+  The notes are written by the LLM after the conversation ends; the transcript is saved even when
+  that fails. Saving runs after the session is closed; quitting waits for it.
+- **The rating is the user's own**, never the LLM's judgement: `ratingFrom` reads the number out
+  of what they answered to "rate your day from one to five". The ending is steered from code
+  (`checkinNote`, passed as `VoiceSession`'s `turnNote`): a bracketed note appended to the user's
+  message says "ask for the rating now" or "end now" — and the last one also ends the session
+  itself (`end: true`), since the model said goodbye without `end_conversation` 2 times in 5. From the system prompt alone the model
+  missed "…and that's it for today" at the end of a longer message and asked twice or never.
+- **Follow-ups carry over between days** in `JOURNAL_DIR/follow-ups.md`, a Markdown task list the
+  user may tick or edit by hand. The notes prompt gets the open ones numbered and answers with
+  new items and the numbers it considers closed; `applyFollowUps` drops duplicates and refuses
+  to close an item the same notes still list as to do (the model did that). The open ones and
+  the previous entry's notes go into the next check-in's prompt so the assistant can ask.
 - **Brain code must stay runnable by plain `node`** (tests and `scripts/smoke.ts` rely on it):
   erasable TypeScript only (`erasableSyntaxOnly` — no parameter properties, enums, namespaces) and
   relative imports with the `.ts` extension. Only `src/main/index.ts` and `youtube-window.ts` may import `electron`; what a tool needs from

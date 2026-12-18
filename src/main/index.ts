@@ -22,7 +22,7 @@ import { OpenAiAudio } from './adapters/openai-audio.ts';
 import { OpenAiLlm } from './adapters/openai-llm.ts';
 import { AudioServer } from './audio-server.ts';
 import { Acks } from './brain/acks.ts';
-import { CHECKIN_OPENING, checkinPrompt, saveCheckin } from './brain/checkin.ts';
+import { CHECKIN_OPENING, checkinNote, checkinPrompt, saveCheckin } from './brain/checkin.ts';
 import { Journal } from './brain/journal.ts';
 import { systemPrompt } from './brain/prompt.ts';
 import { buildTools } from './brain/tools.ts';
@@ -41,7 +41,7 @@ const journal = new Journal(config.checkin.journalDir);
 
 const RENDERER_DIR = join(import.meta.dirname, '../renderer');
 const AVATAR_FILE = join(config.root, 'assets/avatar/avatar.riv');
-const WINDOW = { width: 340, height: 500, margin: 24 };
+const WINDOW = { width: 340, height: 620, margin: 24 };
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -166,13 +166,14 @@ function registerIpc(): void {
     voice = new VoiceSession(
       transport,
       {
-        systemPrompt: checkin ? checkinPrompt(now, await journal.latest()) : systemPrompt(now),
+        systemPrompt: checkin ? checkinPrompt(now, await journal.latest(), (await journal.followUps()).filter((f) => !f.done)) : systemPrompt(now),
         openingLine: checkin ? CHECKIN_OPENING : '',
         // A check-in is for listening: with the workspace tools on offer, "I
         // spent the day in PyCharm" would open PyCharm.
         tools: checkin ? tools.filter((t) => t.schema.function.name === 'end_conversation') : tools,
         maxReplyTokens: config.maxReplyTokens,
         ack: acks.next,
+        turnNote: checkin ? checkinNote : undefined,
       },
       { llm, stt: audio, tts: audio },
     );

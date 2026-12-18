@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readdir, readFile, stat } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export interface TranscriptLine {
@@ -6,9 +6,22 @@ export interface TranscriptLine {
   text: string;
 }
 
+/** Something the user said they will do, are waiting on, or are unsure about — kept until they say it is done. */
+export interface FollowUp {
+  text: string;
+  /** The day (YYYY-MM-DD) it was first mentioned. */
+  since: string;
+  done: boolean;
+  /** The day it was closed, when known (a box ticked by hand has none). */
+  closed?: string;
+}
+
+const FOLLOW_UP_LINE = /^- \[( |x|X)\] (.+?)(?: \((?:since )?(\d{4}-\d{2}-\d{2})(?: → (\d{4}-\d{2}-\d{2}))?\))?\s*$/;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Local calendar day, which is what "today's check-in" means to the user. */
-const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const dayOf = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const FOLLOW_UPS_FILE = 'follow-ups.md';
 const ENTRY_HEADING = /^## Check-in — /m;
 const TRANSCRIPT_START = '<details><summary>Transcript</summary>';
 
@@ -60,5 +73,32 @@ export class Journal {
     // Drop the heading's own line (the time) and everything from the transcript on.
     const notes = last.slice(last.indexOf('\n') + 1).split(TRANSCRIPT_START)[0]!.trim();
     return notes ? { day: newest.slice(0, 10), notes } : null;
+  }
+
+  /**
+   * Every follow-up, open and done, from follow-ups.md: a Markdown task list,
+   * so the user can tick or delete lines by hand and the next check-in obeys.
+   */
+  async followUps(): Promise<FollowUp[]> {
+    const text = await readFile(join(this.dir, FOLLOW_UPS_FILE), 'utf8').catch(() => '');
+    return text.split('\n').flatMap((line) => {
+      const m = FOLLOW_UP_LINE.exec(line);
+      if (!m) return [];
+      return [{ text: m[2]!, since: m[3] ?? '', done: m[1] !== ' ', ...(m[4] ? { closed: m[4] } : {}) }];
+    });
+  }
+
+  async saveFollowUps(items: FollowUp[]): Promise<void> {
+    await mkdir(this.dir, { recursive: true });
+    const line = (f: FollowUp) =>
+      f.done
+        ? `- [x] ${f.text}${f.since ? ` (${f.since}${f.closed ? ` → ${f.closed}` : ''})` : ''}`
+        : `- [ ] ${f.text}${f.since ? ` (since ${f.since})` : ''}`;
+    const open = items.filter((f) => !f.done);
+    const done = items.filter((f) => f.done);
+    await writeFile(
+      join(this.dir, FOLLOW_UPS_FILE),
+      `# Follow-ups\n\n## Open\n\n${open.map(line).join('\n') || '_none_'}\n\n## Done\n\n${done.map(line).join('\n') || '_none_'}\n`,
+    );
   }
 }
