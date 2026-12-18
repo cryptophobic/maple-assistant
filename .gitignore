@@ -1,0 +1,10 @@
+/node_modules
+/out
+/dist
+/src/renderer/public/vad
+/src/renderer/public/rive
+.env
+.DS_Store
+npm-debug.log*
+.vscode/*
+.idea/workspace.xml

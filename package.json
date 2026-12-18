@@ -1,0 +1,35 @@
+{
+  "name": "assistant",
+  "version": "0.1.0",
+  "description": "Local voice assistant that holds a conversation and controls the workspace",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"src/**/*.test.ts\"",
+    "audio": "services/audio/start.sh",
+    "llm": "scripts/start-llm.sh",
+    "spotify:login": "node scripts/spotify-login.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "electron": "^45.8.2",
+    "electron-vite": "^6.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@ricky0123/vad-web": "^0.0.31",
+    "@rive-app/react-canvas": "^4.45.0",
+    "onnxruntime-web": "^1.31.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

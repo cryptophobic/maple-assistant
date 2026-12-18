@@ -1,0 +1,220 @@
+:root {
+  color-scheme: dark;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+  font-size: 13px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: #0f172a;
+  color: #e2e8f0;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  /* Room for the hidden-inset traffic lights; the strip also drags the window. */
+  padding: 28px 14px 14px;
+  -webkit-app-region: drag;
+}
+
+.avatar-slot {
+  flex: 0 0 200px;
+  display: grid;
+  place-items: center;
+}
+
+.avatar-canvas,
+.placeholder-avatar {
+  width: 200px;
+  height: 200px;
+}
+
+.status {
+  text-align: center;
+  color: #94a3b8;
+  min-height: 18px;
+}
+
+.status.error {
+  color: #fca5a5;
+}
+
+.mode {
+  text-align: center;
+  color: #38bdf8;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.transcript {
+  flex: 1;
+  margin-top: 10px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  -webkit-app-region: no-drag;
+  user-select: text;
+}
+
+.line {
+  padding: 6px 10px;
+  border-radius: 10px;
+  line-height: 1.35;
+  max-width: 92%;
+}
+
+.line.user {
+  align-self: flex-end;
+  background: #1e3a8a;
+}
+
+.line.agent {
+  align-self: flex-start;
+  background: #1e293b;
+}
+
+.talk {
+  margin-top: 10px;
+  padding: 9px;
+  border: 0;
+  border-radius: 10px;
+  background: #2563eb;
+  color: white;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.talk.live {
+  background: #334155;
+}
+
+.talk:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* ---- placeholder avatar: one pose per conversation state ---- */
+
+.placeholder-avatar .eye {
+  fill: #0f172a;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 200ms;
+  animation: blink 4.6s infinite;
+}
+
+.placeholder-avatar .mouth {
+  fill: #0f172a;
+}
+
+.placeholder-avatar .eyes,
+.placeholder-avatar .head {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 250ms;
+}
+
+.placeholder-avatar .head {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+.placeholder-avatar .halo {
+  fill: none;
+  stroke: #38bdf8;
+  stroke-width: 3;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.placeholder-avatar .dots circle {
+  fill: #94a3b8;
+  opacity: 0;
+}
+
+.placeholder-avatar[data-state='listening'] .eye {
+  transform: scale(1.25);
+}
+
+.placeholder-avatar[data-state='listening'] .halo {
+  animation: pulse 1.2s ease-out infinite;
+}
+
+.placeholder-avatar[data-state='thinking'] .eyes {
+  transform: translate(6px, -8px);
+}
+
+.placeholder-avatar[data-state='thinking'] .dots circle {
+  animation: dot 1s infinite;
+}
+
+.placeholder-avatar[data-state='thinking'] .dots circle:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.placeholder-avatar[data-state='thinking'] .dots circle:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.placeholder-avatar[data-state='speaking'] .head {
+  animation-duration: 1.6s;
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    scale: 1 1;
+  }
+  97% {
+    scale: 1 0.1;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+@keyframes pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.85);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes dot {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
+}
