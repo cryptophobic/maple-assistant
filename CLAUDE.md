@@ -7,6 +7,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 A personal voice assistant for one user on one Mac: a global hotkey opens a conversation, the
 assistant talks back, and (next) controls apps, windows and the IDE. Everything runs locally.
 The conversation is in **English** on purpose — app and tool names are pronounced correctly.
+The assistant is **Maple**, a fox (`PERSONA` in `brain/prompt.ts`, the Rive avatar); the system
+prompt also holds a spoken user guide she explains from when asked how to use her — keep it in
+step with the tools and hotkeys.
 
 Built so far: the voice loop, the avatar, workspace tools (apps, windows, JetBrains IDEs),
 Spotify, YouTube, and a daily check-in that keeps a journal. Not designed yet: analysing the

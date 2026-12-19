@@ -17,12 +17,19 @@ RuntimeLoader.setWasmFallbackUrl(null);
 
 /** The .riv contract — docs/avatar.md. Change both together. */
 export const RIVE_CONTRACT = {
-  artboard: 'avatar',
+  // The artboard is the file's default one, whatever it is called.
   stateMachine: 'State Machine 1',
   /** Properties of the artboard's default view model (data binding, not state machine inputs). */
   props: { state: 'state', mouthOpen: 'mouthOpen', wave: 'wave' },
   /** Triggers fired at random intervals, [min, max] ms — the file only animates them. */
-  ambient: { blink: [3000, 6000], shakeHead: [8000, 16000] },
+  ambient: {
+    blink: [3000, 6000],
+    shakeHead: [8000, 16000],
+    rightEarFlick: [5000, 14000],
+    leftEarFlick: [6000, 17000],
+  },
+  /** Triggers fired when a state is entered and again every `every` ms while it lasts. */
+  whileState: { thinking: { trigger: 'earsShaking', every: 1800 } },
 } as const;
 
 const STATE_VALUE: Record<AvatarState, number> = { idle: 0, listening: 1, thinking: 2, speaking: 3 };
@@ -35,7 +42,6 @@ type Props = { file: ArrayBuffer; state: AvatarState; getLevel: () => number };
 export default function RiveAvatar({ file, state, getLevel }: Props) {
   const { rive, RiveComponent } = useRive({
     buffer: file,
-    artboard: RIVE_CONTRACT.artboard,
     stateMachines: RIVE_CONTRACT.stateMachine,
     autoplay: true,
     // Binds the default view model instance, which is what the state machine listens to.
@@ -62,6 +68,13 @@ export default function RiveAvatar({ file, state, getLevel }: Props) {
 
     // Blinking and the occasional head tilt keep a silent avatar from looking frozen.
     const timers = new Map<string, ReturnType<typeof setTimeout>>();
+    // Said once per load: a misspelt property in the file is otherwise an animation that silently never plays.
+    const defined = new Set(vmi.properties.map((p) => p.name));
+    // The greeting is optional; everything else is expected.
+    const expected = [props.state, props.mouthOpen, ...Object.keys(RIVE_CONTRACT.ambient), RIVE_CONTRACT.whileState.thinking.trigger];
+    const missing = expected.filter((name) => !defined.has(name));
+    if (missing.length) console.warn(`[avatar] the file does not define: ${missing.join(', ')} (it has: ${[...defined].join(', ')})`);
+
     for (const [name, range] of Object.entries(RIVE_CONTRACT.ambient)) {
       const trigger = vmi.trigger(name);
       if (!trigger) continue;
@@ -86,7 +99,13 @@ export default function RiveAvatar({ file, state, getLevel }: Props) {
 
   useEffect(() => {
     if (stateProp.current) stateProp.current.value = STATE_VALUE[state];
-  }, [state]);
+    const during = (RIVE_CONTRACT.whileState as Partial<Record<AvatarState, { trigger: string; every: number }>>)[state];
+    const trigger = during && rive?.viewModelInstance?.trigger(during.trigger);
+    if (!during || !trigger) return;
+    trigger.trigger();
+    const timer = setInterval(() => trigger.trigger(), during.every);
+    return () => clearInterval(timer);
+  }, [state, rive]);
 
   useMouthLevel(getLevel, (level) => {
     if (mouthProp.current) mouthProp.current.value = Math.round(level * 100);

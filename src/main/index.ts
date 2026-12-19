@@ -38,6 +38,8 @@ const audioServer = new AudioServer(config.root, audio);
 const acks = new Acks(audio);
 const youtube = new YoutubeWindow();
 const journal = new Journal(config.checkin.journalDir);
+/** As configured, so Maple names the real keys when asked how to use her. */
+const HOTKEYS = { talk: config.hotkey, checkin: config.checkin.hotkey };
 
 const RENDERER_DIR = join(import.meta.dirname, '../renderer');
 const AVATAR_FILE = join(config.root, 'assets/avatar/avatar.riv');
@@ -166,7 +168,7 @@ function registerIpc(): void {
     voice = new VoiceSession(
       transport,
       {
-        systemPrompt: checkin ? checkinPrompt(now, await journal.latest(), (await journal.followUps()).filter((f) => !f.done)) : systemPrompt(now),
+        systemPrompt: checkin ? checkinPrompt(now, await journal.latest(), (await journal.followUps()).filter((f) => !f.done)) : systemPrompt(now, HOTKEYS),
         openingLine: checkin ? CHECKIN_OPENING : '',
         // A check-in is for listening: with the workspace tools on offer, "I
         // spent the day in PyCharm" would open PyCharm.
@@ -217,7 +219,7 @@ void app.whenReady().then(async () => {
   scheduleReminder();
   tray = new Tray(nativeImage.createEmpty());
   tray.setTitle('◉');
-  tray.setToolTip(`Assistant (${config.hotkey})`);
+  tray.setToolTip(`Maple (${config.hotkey})`);
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: `Talk / stop  (${config.hotkey})`, click: () => toggle('assistant') },
@@ -227,7 +229,7 @@ void app.whenReady().then(async () => {
     ]),
   );
 
-  warmUp(llm, systemPrompt(new Date()), tools);
+  warmUp(llm, systemPrompt(new Date(), HOTKEYS), tools);
   // Warm the audio server up in the background so the first conversation does not wait for it.
   audioServer
     .ensure()

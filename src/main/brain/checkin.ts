@@ -1,6 +1,7 @@
 import { repeats } from './chunking.ts';
 import { dayOf, type FollowUp, type Journal, type TranscriptLine } from './journal.ts';
 import type { Llm } from './ports.ts';
+import { PERSONA } from './prompt.ts';
 import type { TurnNote } from './voice-session.ts';
 
 export const CHECKIN_OPENING = "Hey! How are you doing today? What's new?";
@@ -17,7 +18,7 @@ export function checkinPrompt(
 ): string {
   const date = now.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   const pending = open.slice(-MAX_FOLLOW_UPS_IN_PROMPT);
-  return `You are a personal voice assistant doing a daily check-in with the user. You have just asked how they are and what is new. Your job is to get them talking and to listen; notes are taken for you afterwards.
+  return `${PERSONA} Right now you are doing a daily check-in with the user. You have just asked how they are and what is new. Your job is to get them talking and to listen; notes are taken for you afterwards.
 
 # How to talk
 
