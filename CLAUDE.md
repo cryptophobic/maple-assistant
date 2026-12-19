@@ -86,6 +86,15 @@ Things that are deliberate and easy to break:
   "Goodbye." itself. A tool result is suffixed with what was already said this turn and
   near-duplicate sentences are dropped (`chunking.ts`), because small models re-say their
   pre-tool sentence. After `end_conversation` no further LLM round runs.
+- **Nothing the assistant can do changes the user's content, and what could is asked first.**
+  The tools open, focus, read, play and move; none writes, deletes or sends. The JetBrains MCP
+  servers offer far more (create files, apply patches, run terminal commands) — `tools/ide.ts`
+  calls six named tools of theirs and the model cannot reach the rest; keep it that way. The one
+  tool with unforeseeable effects, `ide_run` (a run configuration is arbitrary code), declares
+  `confirm`, and `VoiceSession` — not the model — enforces it: the first call is answered with
+  "ask the user", and the tool runs only if the user's next utterance is a plain yes. Give
+  `confirm` to any future tool that writes, deletes, sends or executes. `ide_read_file` refuses
+  secret files (`.env`, keys): their content would be spoken into the room.
 - **macOS access** (`tools/macos.ts`): prefer the ObjC bridge in JXA (NSWorkspace,
   NSRunningApplication, NSScreen) — it needs no permission. Only `move_window` goes through
   System Events, which needs Accessibility granted to whatever launched the app (the terminal or

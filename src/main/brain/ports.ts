@@ -53,6 +53,14 @@ export interface Tool {
   schema: LlmTool;
   /** No "one moment" is played while this tool runs (it is instant, or ends the conversation). */
   quiet?: boolean;
+  /**
+   * For a tool whose effect cannot be foreseen or undone (it runs code, it
+   * changes or deletes something): what it is about to do, as the words after
+   * "Do you want me to …". The session then asks the user and runs the tool
+   * only after they said yes — it does not trust the model to ask. null: this
+   * call needs no permission (e.g. it will fail anyway).
+   */
+  confirm?(params: Record<string, unknown>): Promise<string | null>;
   /** The returned text goes back to the model as the tool result. */
   run(params: Record<string, unknown>): Promise<string>;
 }
@@ -63,7 +71,7 @@ export function defineTool(
   properties: Record<string, unknown>,
   required: string[],
   run: Tool['run'],
-  options: { quiet?: boolean } = {},
+  options: { quiet?: boolean; confirm?: Tool['confirm'] } = {},
 ): Tool {
   return {
     schema: { type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } },

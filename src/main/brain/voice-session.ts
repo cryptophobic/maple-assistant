@@ -77,6 +77,12 @@ export function warmUp(llm: Llm, systemPrompt: string, tools: Tool[]): void {
     .catch(() => undefined);
 }
 
+/** A plain yes to a question just asked. Anything hedged or negative is a no. */
+function saysYes(text: string): boolean {
+  if (/\b(no|nope|don'?t|do not|stop|cancel|wait|never|not)\b/i.test(text)) return false;
+  return /\b(yes|yeah|yep|yup|sure|do it|go ahead|go for it|confirm|confirmed|please do|okay|ok|of course|absolutely|correct)\b/i.test(text);
+}
+
 function isAbort(e: unknown): boolean {
   return (e as Error)?.name === 'AbortError';
 }
@@ -164,6 +170,8 @@ export class VoiceSession {
   /** Set with endRequested by a goodbye: the turn is over, no further LLM round. */
   private goodbyeSaid = false;
   private closed = false;
+  /** What the user was asked to allow in the previous turn; their answer is this turn's words. */
+  private awaitingConsent: string | null = null;
 
   constructor(transport: Transport, config: VoiceSessionConfig, deps: VoiceSessionDeps) {
     this.transport = transport;
@@ -295,6 +303,9 @@ export class VoiceSession {
 
   private async agentTurn(userText: string): Promise<void> {
     const turn = this.beginTurn();
+    // Consent lasts one turn: the question was the last thing said, so this utterance is the answer.
+    const allowed = this.awaitingConsent && saysYes(userText) ? this.awaitingConsent : null;
+    this.awaitingConsent = null;
     const hint = this.config.turnNote?.(userText, this.transcript());
     if (hint?.end) this.endRequested = true;
     this.history.push({ role: 'user', content: hint ? `${userText}\n\n[${hint.note}]` : userText });
@@ -327,7 +338,7 @@ export class VoiceSession {
         // goes into the one assistant message that closes it.
         turn.toolTrace.push({ role: 'assistant', content: '', tool_calls: reply.toolCalls });
         for (const call of reply.toolCalls) {
-          const result = await this.executeTool(call);
+          const result = await this.executeTool(call, allowed);
           turn.toolTrace.push({ role: 'tool', tool_call_id: call.id, content: result });
           if (turn.abort.signal.aborted) return this.endTurn(turn);
           messages.push({ role: 'tool', tool_call_id: call.id, content: this.withReminder(result, turn) });
@@ -360,7 +371,7 @@ export class VoiceSession {
       : result;
   }
 
-  private async executeTool(call: LlmToolCall): Promise<string> {
+  private async executeTool(call: LlmToolCall, allowed: string | null): Promise<string> {
     const name = call.function.name;
     const tool = this.tools.get(name);
     if (!tool) return `ERROR: unknown tool "${name}"`;
@@ -371,6 +382,11 @@ export class VoiceSession {
       return `ERROR: arguments for ${name} are not valid JSON`;
     }
     try {
+      const action = await tool.confirm?.(params);
+      if (action && action !== allowed) {
+        this.awaitingConsent = action;
+        return `NOT DONE: this needs the user's permission first. Ask exactly: "Do you want me to ${action}?" and stop. Only when they answer yes, call ${name} again with the same arguments.`;
+      }
       return await tool.run(params);
     } catch (e) {
       console.warn(`[session] tool ${name} failed: ${(e as Error).message}`);

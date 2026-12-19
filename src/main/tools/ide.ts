@@ -90,6 +90,9 @@ function listFiles(paths: string[]): string {
  */
 const MAX_FILE_CHARS = 8_000;
 
+/** Files whose content must not be read into the conversation or spoken into the room. */
+const SECRET_FILE = /^\.env(\..+)?$|\.(pem|key|p12|pfx|keystore)$|^id_(rsa|ed25519|ecdsa)|credentials|secrets?\b|token/i;
+
 const SPOKEN_FILE_TYPES = new Set(['file', 'markdown', 'md', 'typescript', 'javascript', 'python', 'json', 'text']);
 
 const IDE_PARAM = (ides: Ide[]) => ({
@@ -170,6 +173,28 @@ export function ideTools(configs: IdeConfig[] = DEFAULT_IDES): Tool[] {
     return `Several files match "${wanted}": ${options.join(', ')}. Ask the user which one, then call again with the exact name.`;
   }
 
+  /** The run configuration the user means, or the error text to give the model. */
+  async function findConfiguration(configuration: unknown, ide: unknown): Promise<{ project: OpenProject; name: string } | string> {
+    const wanted = String(configuration ?? '');
+    const projects = await openProjects(ide);
+    if (projects.length === 0) return NO_PROJECT;
+    const configs = (
+      await Promise.all(
+        projects.map(async (project) => {
+          const { configurations } = await project.ide
+            .call<{ configurations: Array<{ name: string }> }>('get_run_configurations', project.path)
+            .catch(() => ({ configurations: [] }));
+          return configurations.map((c) => ({ project, name: c.name }));
+        }),
+      )
+    ).flat();
+    const chosen = best(wanted, configs, (c) => c.name);
+    if (chosen) return chosen;
+    return configs.length
+      ? `ERROR: no run configuration called "${wanted}". There are: ${configs.map((c) => c.name).join(', ')}.`
+      : `ERROR: ${projects.map(label).join(', ')} has no run configurations.`;
+  }
+
   return [
     defineTool(
       'ide_open_project',
@@ -219,6 +244,7 @@ export function ideTools(configs: IdeConfig[] = DEFAULT_IDES): Tool[] {
       async ({ file, ide }) => {
         const top = await findFile(file, ide);
         if (typeof top === 'string') return top;
+        if (SECRET_FILE.test(basename(top.filePath))) return `ERROR: ${basename(top.filePath)} holds secrets (keys, passwords). You do not read such files; say so.`;
         const path = isAbsolute(top.filePath) ? top.filePath : join(top.project.path, top.filePath);
         const text = await readFile(path, 'utf8').catch(() => null);
         if (text === null) return `ERROR: could not read ${top.filePath}.`;
@@ -236,30 +262,20 @@ export function ideTools(configs: IdeConfig[] = DEFAULT_IDES): Tool[] {
       { configuration: { type: 'string', description: 'Run configuration name, e.g. "dev"' }, ide: IDE_PARAM(ides) },
       ['configuration'],
       async ({ configuration, ide }) => {
-        const wanted = String(configuration ?? '');
-        const projects = await openProjects(ide);
-        if (projects.length === 0) return NO_PROJECT;
-        const configs = (
-          await Promise.all(
-            projects.map(async (project) => {
-              const { configurations } = await project.ide
-                .call<{ configurations: Array<{ name: string }> }>('get_run_configurations', project.path)
-                .catch(() => ({ configurations: [] }));
-              return configurations.map((c) => ({ project, name: c.name }));
-            }),
-          )
-        ).flat();
-        const chosen = best(wanted, configs, (c) => c.name);
-        if (!chosen) {
-          return configs.length
-            ? `ERROR: no run configuration called "${wanted}". There are: ${configs.map((c) => c.name).join(', ')}.`
-            : `ERROR: ${projects.map(label).join(', ')} has no run configurations.`;
-        }
+        const chosen = await findConfiguration(configuration, ide);
+        if (typeof chosen === 'string') return chosen;
         await chosen.project.ide.call('execute_run_configuration', chosen.project.path, {
           configurationName: chosen.name,
           waitForExit: false,
         });
         return `Started "${chosen.name}" in ${label(chosen.project)}.`;
+      },
+      {
+        // A run configuration is arbitrary code — a dev server, or a deploy or a migration.
+        confirm: async ({ configuration, ide }) => {
+          const chosen = await findConfiguration(configuration, ide);
+          return typeof chosen === 'string' ? null : `start the run configuration "${chosen.name}" in ${label(chosen.project)}`;
+        },
       },
     ),
     defineTool(

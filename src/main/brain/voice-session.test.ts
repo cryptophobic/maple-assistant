@@ -187,6 +187,42 @@ test('a turn note reaches the model after the user\'s words, and can end the con
   assert.equal(types(h.events).at(-1), 'end');
 });
 
+test('a tool that needs permission runs only after the user says yes to the question', async () => {
+  const ran: string[] = [];
+  const deploy = defineTool('deploy', 'Deploys.', {}, [], async () => (ran.push('deploy'), 'deployed'), {
+    confirm: async () => 'deploy to production',
+  });
+  const rounds = (): Round[] => [{ tools: ['deploy'] }, { text: 'Do you want me to deploy to production?' }];
+  const after: Round[] = [{ tools: ['deploy'] }, { text: 'Deployed.' }];
+
+  // Asked, answered no: nothing runs, and the model trying again is asked again.
+  const no = harness([...rounds(), ...rounds()], [deploy], ['deploy it', 'no, wait']);
+  no.session.handleUtterance(Buffer.from('wav'));
+  await no.settled();
+  assert.match(String(no.requests[1]!.at(-1)!.content), /^NOT DONE: .*"Do you want me to deploy to production\?"/);
+  no.session.handleUtterance(Buffer.from('wav'));
+  await no.settled();
+  assert.deepEqual(ran, []);
+
+  // Asked, answered yes: it runs. The model calling it twice in the first turn would not have helped.
+  const yes = harness([{ tools: ['deploy', 'deploy'] }, { text: 'Do you want me to deploy?' }, ...after], [deploy], ['deploy it', 'yes, go ahead']);
+  yes.session.handleUtterance(Buffer.from('wav'));
+  await yes.settled();
+  assert.deepEqual(ran, []);
+  yes.session.handleUtterance(Buffer.from('wav'));
+  await yes.settled();
+  assert.deepEqual(ran, ['deploy']);
+
+  // The yes is spent: a later call needs a new one.
+  const later = harness([...rounds(), ...after, { text: 'Sure.' }, ...rounds()], [deploy], ['deploy it', 'yes', 'thanks', 'yes deploy again']);
+  ran.length = 0;
+  for (let i = 0; i < 4; i++) {
+    later.session.handleUtterance(Buffer.from('wav'));
+    await later.settled();
+  }
+  assert.deepEqual(ran, ['deploy']);
+});
+
 test('barge-in aborts the turn, and the next turn remembers only what was heard', async () => {
   const h = harness([{ hang: true }, { text: 'Second answer, as requested.' }], [], ['first question', 'second question']);
   h.session.handleUtterance(Buffer.from('wav'));
