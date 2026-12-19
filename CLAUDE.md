@@ -173,6 +173,12 @@ Things that are deliberate and easy to break:
   `node_modules` into `src/renderer/public/{vad,rive}` (gitignored) by `electron.vite.config.ts`.
 - **The window is shown without focus** and has `backgroundThrottling: false` — the user stays in
   the app being controlled, and a throttled renderer would stall the VAD.
+- **Two views of one window**: the full one, and a compact one that is the face alone on a
+  transparent background (the `⤡` button, or the tray). The window is created `transparent` —
+  that cannot be changed later — so the full view paints its own panel on `.app`. Switching only
+  resizes the window (its bottom-right corner stays put) and hides the traffic lights and the
+  shadow; the renderer, and a conversation in progress, carry on. The choice is kept in
+  `localStorage`. The compact view shows no text except an error.
 - **The avatar** follows a fixed Rive contract (`docs/avatar.md`); `assets/avatar/avatar.riv`
   replaces the placeholder with no code change. Main reads the file and passes the bytes over IPC.
 

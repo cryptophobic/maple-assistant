@@ -15,8 +15,9 @@ body,
   margin: 0;
 }
 
+/* The window itself is transparent; the full view paints its panel on .app. */
 body {
-  background: #0f172a;
+  background: transparent;
   color: #e2e8f0;
   overflow: hidden;
 }
@@ -27,7 +28,70 @@ body {
   height: 100%;
   /* Room for the hidden-inset traffic lights; the strip also drags the window. */
   padding: 28px 14px 14px;
+  position: relative;
+  background: #0f172a;
+  border-radius: 12px;
   -webkit-app-region: drag;
+}
+
+/* ---- compact view: the face alone on whatever is behind the window ---- */
+
+.app.compact {
+  padding: 0;
+  background: transparent;
+}
+
+.app.compact .avatar-slot {
+  flex: 1;
+  min-height: 0;
+}
+
+/* Viewport units: a percentage would resolve against the canvas's own pixel size. */
+.app.compact .avatar-canvas {
+  width: 100vw;
+  height: 100vh;
+}
+
+.app.compact .status {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #0f172acc;
+}
+
+/* Switches between the two views. */
+.view {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 16px;
+  cursor: pointer;
+  z-index: 1;
+  -webkit-app-region: no-drag;
+}
+
+.view:hover {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+/* In the compact view it would be the only thing on screen that is not the face. */
+.app.compact .view {
+  opacity: 0;
+  background: #0f172acc;
+  transition: opacity 150ms;
+}
+
+.app.compact:hover .view {
+  opacity: 1;
 }
 
 .avatar-slot {

@@ -37,6 +37,10 @@ export interface AssistantApi {
   /** `assets/avatar/avatar.riv` if it exists, else null (the placeholder is drawn). */
   getAvatarFile(): Promise<ArrayBuffer | null>;
   hideWindow(): void;
+  /** Switches the window between the full view and the face alone on a transparent background. */
+  setCompact(compact: boolean): void;
+  /** The tray asked to switch between the two views. */
+  onToggleCompact(listener: () => void): () => void;
   readonly hotkey: string;
 }
 
@@ -51,4 +55,6 @@ export const IPC = {
   stop: 'app:stop',
   avatarFile: 'app:avatar-file',
   hide: 'app:hide',
+  compact: 'app:compact',
+  toggleCompact: 'app:toggle-compact',
 } as const;

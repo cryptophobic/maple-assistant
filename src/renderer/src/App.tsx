@@ -28,6 +28,7 @@ const prettyHotkey = (accelerator: string) =>
     .replaceAll('+', '');
 
 const noLevel = () => 0;
+const COMPACT_KEY = 'compact';
 
 export default function App() {
   const [phase, setPhase] = useState<Phase>('off');
@@ -36,6 +37,8 @@ export default function App() {
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState('');
   const [avatarFile, setAvatarFile] = useState<ArrayBuffer | null>(null);
+  // The face alone, with no text and no background; remembered between runs.
+  const [compact, setCompact] = useState(() => localStorage.getItem(COMPACT_KEY) === '1');
   const client = useRef<VoiceClient | null>(null);
   // The latest phase for the hotkey handler, which is subscribed once.
   const phaseRef = useRef(phase);
@@ -92,22 +95,46 @@ export default function App() {
     transcriptEnd.current?.scrollIntoView({ block: 'end' });
   }, [lines]);
 
+  useEffect(() => {
+    localStorage.setItem(COMPACT_KEY, compact ? '1' : '0');
+    window.assistant.setCompact(compact);
+  }, [compact]);
+
+  useEffect(() => window.assistant.onToggleCompact(() => setCompact((c) => !c)), []);
+
   const getLevel = client.current?.getOutputLevel ?? noLevel;
   const hotkey = prettyHotkey(window.assistant.hotkey);
   const status =
     error || (phase === 'off' ? `Press ${hotkey} to talk` : phase === 'starting' ? 'Starting…' : STATUS[avatarState]);
 
+  const avatar = avatarFile ? (
+    <Suspense fallback={null}>
+      <RiveAvatar file={avatarFile} state={avatarState} getLevel={getLevel} />
+    </Suspense>
+  ) : (
+    <PlaceholderAvatar state={avatarState} getLevel={getLevel} />
+  );
+  const viewButton = (
+    <button className="view" title={compact ? 'Full view' : 'Face only'} onClick={() => setCompact(!compact)}>
+      {compact ? '⤢' : '⤡'}
+    </button>
+  );
+
+  if (compact) {
+    return (
+      <div className="app compact">
+        {viewButton}
+        <div className="avatar-slot">{avatar}</div>
+        {/* No text in this view — except a failure, which would otherwise be invisible. */}
+        {error && <div className="status error">{error}</div>}
+      </div>
+    );
+  }
+
   return (
     <div className="app">
-      <div className="avatar-slot">
-        {avatarFile ? (
-          <Suspense fallback={null}>
-            <RiveAvatar file={avatarFile} state={avatarState} getLevel={getLevel} />
-          </Suspense>
-        ) : (
-          <PlaceholderAvatar state={avatarState} getLevel={getLevel} />
-        )}
-      </div>
+      {viewButton}
+      <div className="avatar-slot">{avatar}</div>
       <div className={error ? 'status error' : 'status'}>{status}</div>
       {phase !== 'off' && mode === 'checkin' && <div className="mode">Daily check-in</div>}
       <div className="transcript">

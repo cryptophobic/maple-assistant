@@ -24,6 +24,8 @@ const api: AssistantApi = {
   onStop: (listener) => subscribe<void>(IPC.stop, listener),
   getAvatarFile: () => ipcRenderer.invoke(IPC.avatarFile) as Promise<ArrayBuffer | null>,
   hideWindow: () => ipcRenderer.send(IPC.hide),
+  setCompact: (compact) => ipcRenderer.send(IPC.compact, compact),
+  onToggleCompact: (listener) => subscribe<void>(IPC.toggleCompact, listener),
   // Passed by main as a process argument: the preload has no access to main's config.
   hotkey: process.argv.find((a) => a.startsWith(HOTKEY_ARG))?.slice(HOTKEY_ARG.length) ?? '',
 };

@@ -58,6 +58,10 @@ that launched Maple (your terminal or IDE): System Settings → Privacy & Securi
 | `Control+Option+Space` | start a conversation; press again, or say goodbye, to end it |
 | `Control+Option+C` | start the daily check-in |
 
+The `⤡` button in the corner of the window (or the menu bar icon) switches to a compact view:
+Maple's face alone, floating over your desktop, with no text and no background. Hover over her
+and press `⤢` to get the full window back.
+
 You can interrupt Maple by simply speaking. The first reply after a start is slow (up to ten
 seconds) while the model reads its instructions; after that she answers in about two seconds.
 

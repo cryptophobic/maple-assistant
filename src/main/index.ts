@@ -44,6 +44,8 @@ const HOTKEYS = { talk: config.hotkey, checkin: config.checkin.hotkey };
 const RENDERER_DIR = join(import.meta.dirname, '../renderer');
 const AVATAR_FILE = join(config.root, 'assets/avatar/avatar.riv');
 const WINDOW = { width: 340, height: 620, margin: 24 };
+/** The compact view: the face alone, on whatever is behind the window. */
+const COMPACT = { width: 240, height: 260 };
 
 let win: BrowserWindow | null = null;
 let tray: Tray | null = null;
@@ -79,7 +81,10 @@ function createWindow(): BrowserWindow {
     resizable: false,
     fullscreenable: false,
     titleBarStyle: 'hiddenInset',
-    backgroundColor: '#0f172a',
+    // Transparent for the compact view; the full view paints its own panel. This
+    // can only be chosen when the window is created, so both views share it.
+    transparent: true,
+    backgroundColor: '#00000000',
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.mjs'),
       // An ES-module preload cannot run sandboxed.
@@ -185,6 +190,16 @@ function registerIpc(): void {
   ipcMain.on(IPC.utterance, (_e, wav: ArrayBuffer) => voice?.handleUtterance(Buffer.from(wav)));
   ipcMain.on(IPC.interrupt, () => voice?.interrupt());
   ipcMain.on(IPC.hide, () => win?.hide());
+  ipcMain.on(IPC.compact, (_e, compact: boolean) => {
+    if (!win) return;
+    const size = compact ? COMPACT : WINDOW;
+    const now = win.getBounds();
+    // The bottom-right corner stays where it is: that is where the face sits in both views.
+    win.setBounds({ x: now.x + now.width - size.width, y: now.y + now.height - size.height, ...size });
+    win.setWindowButtonVisibility(!compact);
+    // A shadow is drawn once around the opaque pixels and would trail behind the moving face.
+    win.setHasShadow(!compact);
+  });
   ipcMain.handle(IPC.avatarFile, async () => {
     if (!existsSync(AVATAR_FILE)) return null;
     const file = await readFile(AVATAR_FILE);
@@ -224,6 +239,7 @@ void app.whenReady().then(async () => {
     Menu.buildFromTemplate([
       { label: `Talk / stop  (${config.hotkey})`, click: () => toggle('assistant') },
       { label: `Daily check-in  (${config.checkin.hotkey})`, click: () => toggle('checkin') },
+      { label: 'Face only / full view', click: () => win?.webContents.send(IPC.toggleCompact) },
       { type: 'separator' },
       { label: 'Quit', role: 'quit' },
     ]),
