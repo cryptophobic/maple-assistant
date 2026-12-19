@@ -110,3 +110,7 @@ How the pieces fit together, and the decisions that are easy to break, are descr
   your voice. Use headphones, or end the conversation first.
 - A 12B model makes mistakes: it mishears names, and now and then answers when it should act.
 - macOS on Apple Silicon only.
+
+## License
+
+[MIT](LICENSE)
