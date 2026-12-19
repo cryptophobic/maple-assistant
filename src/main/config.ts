@@ -14,7 +14,8 @@ export function loadConfig(root: string) {
     checkin: {
       hotkey: env.CHECKIN_HOTKEY ?? 'Control+Alt+C',
       /** Where the journal's Markdown files go — outside the repository: they are personal. */
-      journalDir: env.JOURNAL_DIR ?? join(homedir(), 'assistant-journal'),
+      // A .env is not a shell: "~/journal" arrives unexpanded.
+      journalDir: (env.JOURNAL_DIR ?? '~/assistant-journal').replace(/^~(?=\/|$)/, homedir()),
       /** "HH:MM": remind once a day at this time if there was no check-in yet. Unset: no reminder. */
       reminderTime: env.CHECKIN_TIME,
     },
